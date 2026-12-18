@@ -6,8 +6,10 @@ services:
     restart: on-failure
     network_mode: host
     volumes:
-      - ${APP_DATA_DIR}/data/config:/config
+      - ${APP_DATA_DIR}/data/homebridge:/homebridge
     environment:
-      - PORT=8581
-      - CONFIG_DIR=/config
-      - HAP_PORT=51826
+      - HOMEBRIDGE_CONFIG_UI=1
+      - HOMEBRIDGE_CONFIG_UI_PORT=8581
+      - MCP_PORT=8582
+      - HAP_PORT=51827
+      - CONFIG_DIR=/homebridge

@@ -1,0 +1,30 @@
+{
+  "pluginAlias": "HomeAssistantAutoBridge",
+  "pluginType": "platform",
+  "singular": true,
+  "headerDisplay": "Zero-config Home Assistant → Apple HomeKit auto-bridge for Umbrel. Leave Home Assistant URL blank to auto-discover on Umbrel.",
+  "schema": {
+    "type": "object",
+    "properties": {
+      "name": {
+        "title": "Platform Name",
+        "type": "string",
+        "default": "Home Assistant Auto-Bridge"
+      },
+      "haUrl": {
+        "title": "Home Assistant URL (optional, auto-discovered if blank)",
+        "type": "string",
+        "placeholder": "http://127.0.0.1:8123"
+      },
+      "haToken": {
+        "title": "Home Assistant Long-Lived Access Token",
+        "type": "string"
+      },
+      "mcpPort": {
+        "title": "MCP & HA Room Sync Dashboard Port",
+        "type": "integer",
+        "default": 8582
+      }
+    }
+  }
+}

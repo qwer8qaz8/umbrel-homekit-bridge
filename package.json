@@ -1,16 +1,17 @@
 {
-  "name": "umbrel-homekit-bridge",
+  "name": "homebridge-ha-zero",
   "version": "1.0.0",
   "description": "Zero-config Home Assistant to Apple HomeKit bridge for UmbrelOS powered by Homebridge & HAP-NodeJS, with QR pairing, room sync, and built-in /mcp endpoint.",
-  "main": "dist/index.js",
+  "main": "dist/src/hb-plugin.js",
   "type": "commonjs",
   "scripts": {
     "build": "tsc",
-    "start": "node dist/index.js",
+    "start": "node dist/src/index.js",
     "dev": "tsx src/index.ts",
     "test": "node --test dist/test/*.test.js"
   },
   "keywords": [
+    "homebridge-plugin",
     "homebridge",
     "homekit",
     "home-assistant",

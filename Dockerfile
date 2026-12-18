@@ -1,30 +1,24 @@
-FROM node:22-bookworm-slim AS builder
+FROM homebridge/homebridge:latest
 
-WORKDIR /app
-COPY package*.json tsconfig.json ./
+WORKDIR /opt/homebridge-ha-zero
+COPY package*.json tsconfig.json config.schema.json ./
 RUN npm ci
 COPY src ./src
-RUN npm run build
-
-FROM node:22-bookworm-slim
-
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    ffmpeg \
-    ca-certificates \
-  && rm -rf /var/lib/apt/lists/*
-
-WORKDIR /app
-COPY package*.json ./
-RUN npm ci --omit=dev
-COPY --from=builder /app/dist ./dist
 COPY public ./public
+RUN npm run build && npm prune --omit=dev
 
-ENV NODE_ENV=production
-ENV PORT=8581
-ENV CONFIG_DIR=/config
-ENV HAP_PORT=51826
+# Register homebridge-ha-zero as a global Homebridge plugin
+RUN npm link
 
-VOLUME ["/config"]
-EXPOSE 8581 51826
+COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
+RUN chmod +x /usr/local/bin/docker-entrypoint.sh
 
-CMD ["node", "dist/src/index.js"]
+ENV HOMEBRIDGE_CONFIG_UI=1
+ENV HOMEBRIDGE_CONFIG_UI_PORT=8581
+ENV MCP_PORT=8582
+ENV HAP_PORT=51827
+ENV CONFIG_DIR=/homebridge
+
+EXPOSE 8581 8582 51826 51827
+
+ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]
