@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Umbrel HomeKit Bridge</title>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --card: #131a26;
+      --card-2: #192232;
+      --border: #253147;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #f59e0b;
+      --green: #22c55e;
+      --red: #ef4444;
+      --radius: 14px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(circle at top right, #162238 0%, var(--bg) 55%);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    .wrap { max-width: 1280px; margin: 0 auto; padding: 24px 20px 48px; }
+    header {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 16px; margin-bottom: 24px; padding-bottom: 18px; border-bottom: 1px solid var(--border);
+    }
+    .brand { display: flex; align-items: center; gap: 14px; }
+    .logo {
+      width: 44px; height: 44px; border-radius: 12px;
+      background: linear-gradient(135deg, #f59e0b, #ea580c);
+      display: grid; place-items: center; font-size: 22px; font-weight: 700; color: #fff;
+      box-shadow: 0 8px 24px rgba(245, 158, 11, 0.28);
+    }
+    h1 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
+    .sub { color: var(--muted); font-size: 13px; margin-top: 2px; }
+    .pills { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 600;
+      background: var(--card-2); border: 1px solid var(--border);
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+    .dot.ok { background: var(--green); box-shadow: 0 0 8px var(--green); }
+    .dot.warn { background: var(--accent-2); }
+    .dot.err { background: var(--red); }
+
+    .grid { display: grid; grid-template-columns: 360px 1fr; gap: 20px; align-items: start; }
+    @media (max-width: 960px) { .grid { grid-template-columns: 1fr; } }
+    .stack { display: flex; flex-direction: column; gap: 18px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 18px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+    }
+    .card h2 {
+      margin: 0 0 12px; font-size: 15px; font-weight: 650;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .qr-box {
+      display: flex; flex-direction: column; align-items: center; gap: 12px;
+      background: #fff; color: #0f172a; border-radius: 12px; padding: 16px;
+    }
+    .qr-box img { width: 200px; height: 200px; display: block; }
+    .pin {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 22px; font-weight: 800; letter-spacing: 2px;
+      padding: 6px 14px; border-radius: 8px; background: #f1f5f9; border: 2px solid #cbd5e1;
+    }
+    .btn {
+      appearance: none; border: 1px solid var(--border); background: var(--card-2);
+      color: var(--text); padding: 8px 13px; border-radius: 9px;
+      font-size: 13px; font-weight: 600; cursor: pointer; transition: 0.15s;
+    }
+    .btn:hover { border-color: var(--accent); background: #202c40; }
+    .btn.primary { background: var(--accent); color: #06121e; border-color: transparent; }
+    .btn.primary:hover { filter: brightness(1.08); }
+    .btn.danger { color: #fca5a5; border-color: #7f1d1d; }
+    .btn.sm { padding: 5px 10px; font-size: 12px; }
+
+    label { display: block; font-size: 12px; color: var(--muted); margin: 10px 0 5px; }
+    input, select {
+      width: 100%; padding: 9px 11px; border-radius: 9px;
+      border: 1px solid var(--border); background: #0c111b; color: var(--text);
+      font-size: 13px; outline: none;
+    }
+    input:focus { border-color: var(--accent); }
+    .row { display: flex; gap: 8px; align-items: center; }
+    .candidates { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+    .cand {
+      font-size: 11px; padding: 4px 8px; border-radius: 6px;
+      background: #0c111b; border: 1px solid var(--border); cursor: pointer; color: var(--accent);
+    }
+    .cand:hover { border-color: var(--accent); }
+
+    .rooms-bar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+    .room-chip {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 6px 11px; border-radius: 999px; font-size: 12px; font-weight: 600;
+      background: var(--card-2); border: 1px solid var(--border); cursor: pointer;
+    }
+    .room-chip.active { border-color: var(--accent); background: rgba(56, 189, 248, 0.14); color: var(--accent); }
+
+    .device-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px;
+    }
+    .dev {
+      background: var(--card-2); border: 1px solid var(--border); border-radius: 12px;
+      padding: 13px; display: flex; flex-direction: column; gap: 8px;
+    }
+    .dev.hidden-hk { opacity: 0.55; }
+    .dev-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+    .dev-name { font-weight: 650; font-size: 14px; line-height: 1.25; }
+    .dev-id { font-size: 11px; color: var(--muted); font-family: ui-monospace, monospace; word-break: break-all; }
+    .badges { display: flex; flex-wrap: wrap; gap: 5px; }
+    .badge {
+      font-size: 11px; padding: 2px 7px; border-radius: 6px;
+      background: #0d131f; border: 1px solid var(--border); color: var(--muted);
+    }
+    .badge.state { color: #fde68a; border-color: rgba(245, 158, 11, 0.35); }
+    .dev-actions { display: flex; justify-content: space-between; align-items: center; margin-top: auto; padding-top: 6px; }
+
+    .mono-box {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px;
+      background: #0c111b; border: 1px solid var(--border); border-radius: 9px;
+      padding: 9px 11px; word-break: break-all; color: var(--accent);
+    }
+    .logs {
+      max-height: 180px; overflow-y: auto; font-family: ui-monospace, monospace;
+      font-size: 11px; background: #0c111b; border: 1px solid var(--border);
+      border-radius: 9px; padding: 10px; display: flex; flex-direction: column; gap: 4px;
+    }
+    .log-warn { color: #fbbf24; }
+    .log-error { color: #f87171; }
+    .muted { color: var(--muted); font-size: 12px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="brand">
+        <div class="logo">⌂</div>
+        <div>
+          <h1>Umbrel HomeKit Bridge</h1>
+          <div class="sub" id="hb-sub">Zero-config Home Assistant → Apple HomeKit (Powered by Homebridge)</div>
+        </div>
+      </div>
+      <div class="pills">
+        <div class="pill"><span class="dot" id="dot-ha"></span><span id="txt-ha">HA: Checking...</span></div>
+        <div class="pill"><span class="dot" id="dot-hk"></span><span id="txt-hk">HomeKit: Ready</span></div>
+        <button class="btn primary sm" onclick="syncRooms()">↻ Sync Rooms</button>
+      </div>
+    </header>
+
+    <div class="grid">
+      <div class="stack">
+        <div class="card">
+          <h2>
+            <span>Apple Home Pairing</span>
+            <span class="badge" id="paired-badge">Unpaired</span>
+          </h2>
+          <div class="qr-box">
+            <img id="qr-img" src="/api/qr" alt="HomeKit Pairing QR Code" />
+            <div class="pin" id="pin-code">--- -- ---</div>
+          </div>
+          <div class="row" style="margin-top: 12px; justify-content: space-between;">
+            <span class="muted">Open Apple Home → Add Accessory → Scan</span>
+            <button class="btn danger sm" onclick="resetPairing()">Reset Pairing</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>
+            <span>Home Assistant Connection</span>
+            <button class="btn sm" onclick="discoverHa()">Auto-Discover</button>
+          </h2>
+          <div class="candidates" id="candidates"></div>
+          <label>Home Assistant URL</label>
+          <input id="ha-url" placeholder="http://127.0.0.1:8123" />
+          <label>Long-Lived Access Token</label>
+          <input id="ha-token" type="password" placeholder="Paste HA Long-Lived Access Token" />
+          <div class="row" style="margin-top: 12px; justify-content: space-between;">
+            <a id="ha-profile-link" href="http://umbrel.local:8123/profile/security" target="_blank" class="muted" style="color: var(--accent);">Create HA Token ↗</a>
+            <button class="btn primary" onclick="connectHa()">Connect &amp; Sync</button>
+          </div>
+          <div id="connect-msg" class="muted" style="margin-top: 8px;"></div>
+        </div>
+
+        <div class="card">
+          <h2>
+            <span>Remote /mcp Endpoint</span>
+            <button class="btn sm" onclick="copyMcp()">Copy URL</button>
+          </h2>
+          <div class="mono-box" id="mcp-url"></div>
+          <p class="muted" style="margin: 10px 0 0;">
+            Exposes <code>get_bridge_status</code>, <code>list_devices</code>, <code>control_device</code>, <code>sync_rooms</code>, <code>toggle_entity_exposure</code>, and <code>reset_pairing</code>.
+          </p>
+        </div>
+      </div>
+
+      <div class="stack">
+        <div class="card">
+          <h2>
+            <span>Rooms &amp; Mapped Devices (<span id="dev-counts">0</span>)</span>
+            <div class="row">
+              <input id="search" placeholder="Filter devices..." style="width: 170px;" oninput="renderDevices()" />
+              <select id="domain-filter" style="width: 130px;" onchange="renderDevices()">
+                <option value="">All types</option>
+                <option value="light">Lights</option>
+                <option value="switch">Switches</option>
+                <option value="climate">Thermostats</option>
+                <option value="lock">Locks</option>
+                <option value="cover">Covers</option>
+                <option value="sensor">Sensors</option>
+                <option value="binary_sensor">Binary Sensors</option>
+                <option value="camera">Cameras</option>
+              </select>
+            </div>
+          </h2>
+          <div class="rooms-bar" id="rooms-bar"></div>
+          <div class="device-grid" id="device-grid"></div>
+        </div>
+
+        <div class="card">
+          <h2><span>Bridge Activity</span></h2>
+          <div class="logs" id="logs"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let allDevices = [];
+    let allRooms = [];
+    let selectedRoom = '';
+
+    document.getElementById('mcp-url').textContent = `${location.origin}/mcp`;
+
+    async function fetchJson(url, opts) {
+      const res = await fetch(url, opts);
+      return res.json();
+    }
+
+    async function refreshStatus() {
+      const st = await fetchJson('/api/status');
+      document.getElementById('pin-code').textContent = st.bridgePin;
+      document.getElementById('paired-badge').textContent = st.paired ? 'Paired ✓' : 'Ready to Pair';
+      document.getElementById('hb-sub').textContent =
+        `Zero-config Home Assistant → Apple HomeKit (Homebridge v${st.homebridgeVersion})`;
+
+      const haDot = document.getElementById('dot-ha');
+      const haTxt = document.getElementById('txt-ha');
+      if (st.haConnected) {
+        haDot.className = 'dot ok';
+        haTxt.textContent = `HA Connected (${st.deviceCount} devices)`;
+      } else if (st.haHasToken) {
+        haDot.className = 'dot warn';
+        haTxt.textContent = 'HA Reconnecting...';
+      } else {
+        haDot.className = 'dot err';
+        haTxt.textContent = 'HA Token Needed';
+      }
+
+      const hkDot = document.getElementById('dot-hk');
+      hkDot.className = st.paired ? 'dot ok' : 'dot warn';
+      document.getElementById('txt-hk').textContent =
+        `HomeKit: ${st.exposedCount} exposed / ${st.roomCount} rooms`;
+
+      const urlInput = document.getElementById('ha-url');
+      if (!urlInput.value && st.haUrl) {
+        urlInput.value = st.haUrl;
+        document.getElementById('ha-profile-link').href = `${st.haUrl}/profile/security`;
+      }
+      document.getElementById('dev-counts').textContent = `${st.exposedCount} exposed / ${st.deviceCount} total`;
+    }
+
+    async function discoverHa() {
+      const { candidates } = await fetchJson('/api/discover');
+      const box = document.getElementById('candidates');
+      box.innerHTML = '';
+      candidates.filter((c) => c.reachable).forEach((c) => {
+        const b = document.createElement('button');
+        b.className = 'cand';
+        b.textContent = `${c.url} (${c.latencyMs}ms)`;
+        b.onclick = () => {
+          document.getElementById('ha-url').value = c.url;
+          document.getElementById('ha-profile-link').href = `${c.url}/profile/security`;
+        };
+        box.appendChild(b);
+      });
+      if (!box.children.length) {
+        box.innerHTML = '<span class="muted">No local HA instance responded yet; enter URL manually.</span>';
+      }
+    }
+
+    async function connectHa() {
+      const url = document.getElementById('ha-url').value.trim();
+      const token = document.getElementById('ha-token').value.trim();
+      const msg = document.getElementById('connect-msg');
+      msg.textContent = 'Connecting...';
+      const res = await fetchJson('/api/connect', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url, token }),
+      });
+      if (res.ok) {
+        msg.textContent = `Connected to Home Assistant ${res.version || ''}! Syncing devices...`;
+        setTimeout(loadAll, 800);
+      } else {
+        msg.textContent = res.message || 'Connection failed';
+      }
+    }
+
+    async function loadRoomsAndDevices() {
+      const [rData, dData] = await Promise.all([fetchJson('/api/rooms'), fetchJson('/api/devices')]);
+      allRooms = rData.rooms || [];
+      allDevices = dData.devices || [];
+      renderRooms();
+      renderDevices();
+    }
+
+    function renderRooms() {
+      const bar = document.getElementById('rooms-bar');
+      bar.innerHTML = '';
+      const allChip = document.createElement('div');
+      allChip.className = `room-chip ${selectedRoom === '' ? 'active' : ''}`;
+      allChip.textContent = `All Rooms (${allDevices.length})`;
+      allChip.onclick = () => { selectedRoom = ''; renderRooms(); renderDevices(); };
+      bar.appendChild(allChip);
+
+      allRooms.forEach((r) => {
+        const chip = document.createElement('div');
+        chip.className = `room-chip ${selectedRoom === r.roomName ? 'active' : ''}`;
+        chip.innerHTML = `<span>${r.roomName} (${r.exposed}/${r.total})</span>`;
+        chip.onclick = () => { selectedRoom = r.roomName; renderRooms(); renderDevices(); };
+        bar.appendChild(chip);
+      });
+    }
+
+    function renderDevices() {
+      const q = document.getElementById('search').value.toLowerCase();
+      const dom = document.getElementById('domain-filter').value;
+      const grid = document.getElementById('device-grid');
+      grid.innerHTML = '';
+
+      const filtered = allDevices.filter((d) => {
+        if (selectedRoom && d.roomName !== selectedRoom) return false;
+        if (dom && d.domain !== dom) return false;
+        if (q && !d.name.toLowerCase().includes(q) && !d.entityId.toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      if (!filtered.length) {
+        grid.innerHTML = '<div class="muted">No mapped devices yet. Connect Home Assistant to auto-discover devices.</div>';
+        return;
+      }
+
+      filtered.forEach((d) => {
+        const el = document.createElement('div');
+        el.className = `dev ${d.exposed ? '' : 'hidden-hk'}`;
+        const canToggle = ['light', 'switch', 'input_boolean', 'fan'].includes(d.domain);
+        el.innerHTML = `
+          <div class="dev-top">
+            <div>
+              <div class="dev-name">${escapeHtml(d.name)}</div>
+              <div class="dev-id">${escapeHtml(d.entityId)}</div>
+            </div>
+            <span class="badge state">${escapeHtml(d.state)}</span>
+          </div>
+          <div class="badges">
+            <span class="badge">${escapeHtml(d.roomName)}</span>
+            <span class="badge">${escapeHtml(d.hapService)}</span>
+          </div>
+          <div class="dev-actions">
+            ${canToggle ? `<button class="btn sm" onclick="toggleDev('${d.entityId}')">Toggle</button>` : '<span></span>'}
+            <button class="btn sm" onclick="setExposure('${d.entityId}', ${!d.exposed})">
+              ${d.exposed ? 'Exposed ✓' : 'Hidden'}
+            </button>
+          </div>
+        `;
+        grid.appendChild(el);
+      });
+    }
+
+    async function toggleDev(entityId) {
+      await fetchJson('/api/control', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ entityId, service: 'toggle' }),
+      });
+      setTimeout(loadAll, 300);
+    }
+
+    async function setExposure(entityId, exposed) {
+      await fetchJson('/api/exposure', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ entityId, exposed }),
+      });
+      loadAll();
+    }
+
+    async function syncRooms() {
+      await fetchJson('/api/sync-rooms', { method: 'POST' });
+      loadAll();
+    }
+
+    async function resetPairing() {
+      if (!confirm('Reset HomeKit pairing and generate a new QR code & PIN?')) return;
+      await fetchJson('/api/reset-pairing', { method: 'POST' });
+      document.getElementById('qr-img').src = `/api/qr?t=${Date.now()}`;
+      refreshStatus();
+    }
+
+    async function loadLogs() {
+      const { logs } = await fetchJson('/api/logs');
+      const box = document.getElementById('logs');
+      box.innerHTML = (logs || [])
+        .slice(0, 40)
+        .map((l) => `<div class="log-${l.level}">[${l.ts.slice(11, 19)}] ${escapeHtml(l.message)}</div>`)
+        .join('');
+    }
+
+    function copyMcp() {
+      navigator.clipboard.writeText(document.getElementById('mcp-url').textContent);
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    async function loadAll() {
+      await Promise.all([refreshStatus(), loadRoomsAndDevices(), loadLogs()]);
+    }
+
+    discoverHa();
+    loadAll();
+    setInterval(loadAll, 5000);
+  </script>
+</body>
+</html>

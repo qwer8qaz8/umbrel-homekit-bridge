@@ -1,0 +1,26 @@
+manifestVersion: 1
+id: homekit-bridge
+category: automation
+name: HomeKit Auto-Bridge
+version: "1.0.0"
+icon: https://raw.githubusercontent.com/qwer8qaz8/umbrel-homekit-bridge/main/homekit-bridge/icon.svg
+tagline: Zero-config Home Assistant to Apple HomeKit bridge powered by Homebridge
+description: >-
+  Automatically bridges your Home Assistant lights, switches, thermostats,
+  locks, covers, sensors, and cameras to Apple HomeKit without manual
+  Homebridge JSON configuration. Includes auto-discovery on Umbrel, a clean
+  web dashboard with a one-scan HomeKit Pairing QR code, automatic room sync
+  from Home Assistant Areas, and a built-in /mcp endpoint for remote
+  Antigravity control.
+developer: Liam Rusert
+website: https://github.com/qwer8qaz8/umbrel-homekit-bridge
+dependencies: []
+repo: https://github.com/qwer8qaz8/umbrel-homekit-bridge
+support: https://github.com/qwer8qaz8/umbrel-homekit-bridge/issues
+port: 8581
+gallery: []
+path: ""
+defaultUsername: ""
+defaultPassword: ""
+submitter: Liam Rusert
+submission: https://github.com/qwer8qaz8/umbrel-homekit-bridge

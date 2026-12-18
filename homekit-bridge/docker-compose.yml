@@ -1,0 +1,13 @@
+version: "3.7"
+
+services:
+  server:
+    image: ghcr.io/qwer8qaz8/homekit-bridge:latest
+    restart: on-failure
+    network_mode: host
+    volumes:
+      - ${APP_DATA_DIR}/data/config:/config
+    environment:
+      - PORT=8581
+      - CONFIG_DIR=/config
+      - HAP_PORT=51826
