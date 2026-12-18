@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import express from 'express';
 import QRCode from 'qrcode';
@@ -14,8 +15,16 @@ export function createWebServer(
   const app = express();
   app.use(express.json({ limit: '1mb' }));
 
-  const publicDir = path.resolve(__dirname, '..', 'public');
+  const candidateDirs = [
+    path.resolve(process.cwd(), 'public'),
+    path.resolve(__dirname, '..', '..', 'public'),
+    path.resolve(__dirname, '..', 'public'),
+  ];
+  const publicDir = candidateDirs.find((d) => fs.existsSync(path.join(d, 'index.html'))) || candidateDirs[0];
   app.use(express.static(publicDir));
+  app.get('/', (_req, res) => {
+    res.sendFile(path.join(publicDir, 'index.html'));
+  });
 
   app.get('/api/health', (_req, res) => {
     res.json({ ok: true });
