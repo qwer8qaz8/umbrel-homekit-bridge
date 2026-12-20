@@ -118,7 +118,10 @@ export class HomeAssistantClient extends EventEmitter {
     }
     if (this.ws) {
       this.ws.removeAllListeners();
-      this.ws.close();
+      try {
+        if (this.ws.readyState === WebSocket.OPEN) this.ws.close();
+        else this.ws.terminate();
+      } catch {}
       this.ws = null;
     }
     this.connected = false;

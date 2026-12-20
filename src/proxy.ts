@@ -27,7 +27,7 @@ const INJECT_SCRIPT = `
     if (item) item.classList.add('active');
   }
   function ensureTab() {
-    var nav = document.querySelector('nav .navbar-nav, header .navbar-nav, .navbar-nav');
+    var nav = document.querySelector('nav .navbar-nav, header .navbar-nav, .navbar-nav, nav ul.nav, header nav ul');
     if (!nav || document.getElementById('ha-nav-tab-item')) return;
     nav.querySelectorAll('a, button').forEach(function(el) {
       el.addEventListener('click', hideOverlay);

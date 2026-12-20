@@ -2,7 +2,7 @@ manifestVersion: 1
 id: homekit-bridge
 category: automation
 name: HomeKit Auto-Bridge
-version: "1.0.2"
+version: "1.0.3"
 icon: https://raw.githubusercontent.com/qwer8qaz8/umbrel-homekit-bridge/main/homekit-bridge/icon.svg
 tagline: Zero-config Home Assistant to Apple HomeKit bridge powered by Homebridge
 description: >-
