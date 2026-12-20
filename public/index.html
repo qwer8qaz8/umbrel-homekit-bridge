@@ -154,6 +154,7 @@
       <div class="pills">
         <div class="pill"><span class="dot" id="dot-ha"></span><span id="txt-ha">HA: Checking...</span></div>
         <div class="pill"><span class="dot" id="dot-hk"></span><span id="txt-hk">HomeKit: Ready</span></div>
+        <button class="btn sm" id="smart-btn" onclick="toggleSmartFilter()">Smart Filter: ON</button>
         <button class="btn primary sm" onclick="syncRooms()">↻ Sync Rooms</button>
       </div>
     </header>
@@ -166,7 +167,7 @@
             <span class="badge" id="paired-badge">Unpaired</span>
           </h2>
           <div class="qr-box">
-            <img id="qr-img" src="/api/qr" alt="HomeKit Pairing QR Code" />
+            <img id="qr-img" src="/ha-api/qr" alt="HomeKit Pairing QR Code" />
             <div class="pin" id="pin-code">--- -- ---</div>
           </div>
           <div class="row" style="margin-top: 12px; justify-content: space-between;">
@@ -195,7 +196,7 @@
         <div class="card">
           <h2>
             <span>Remote /mcp Endpoint</span>
-            <button class="btn sm" onclick="copyMcp()">Copy URL</button>
+            <button class="btn sm" id="copy-mcp-btn" onclick="copyMcp()">Copy URL</button>
           </h2>
           <div class="mono-box" id="mcp-url"></div>
           <p class="muted" style="margin: 10px 0 0;">
@@ -221,6 +222,11 @@
                 <option value="binary_sensor">Binary Sensors</option>
                 <option value="camera">Cameras</option>
               </select>
+              <select id="exposure-filter" style="width: 130px;" onchange="renderDevices()">
+                <option value="all">All states</option>
+                <option value="exposed">Exposed only</option>
+                <option value="hidden">Hidden / Filtered</option>
+              </select>
             </div>
           </h2>
           <div class="rooms-bar" id="rooms-bar"></div>
@@ -239,6 +245,7 @@
     let allDevices = [];
     let allRooms = [];
     let selectedRoom = '';
+    let smartFilterEnabled = true;
 
     document.getElementById('mcp-url').textContent = `${location.origin}/mcp`;
 
@@ -248,7 +255,9 @@
     }
 
     async function refreshStatus() {
-      const st = await fetchJson('/api/status');
+      const st = await fetchJson('/ha-api/status');
+      smartFilterEnabled = st.smartFilter !== false;
+      document.getElementById('smart-btn').textContent = `Smart Filter: ${smartFilterEnabled ? 'ON' : 'OFF'}`;
       document.getElementById('pin-code').textContent = st.bridgePin;
       document.getElementById('paired-badge').textContent = st.paired ? 'Paired ✓' : 'Ready to Pair';
       document.getElementById('hb-sub').textContent =
@@ -281,7 +290,7 @@
     }
 
     async function discoverHa() {
-      const { candidates } = await fetchJson('/api/discover');
+      const { candidates } = await fetchJson('/ha-api/discover');
       const box = document.getElementById('candidates');
       box.innerHTML = '';
       candidates.filter((c) => c.reachable).forEach((c) => {
@@ -304,7 +313,7 @@
       const token = document.getElementById('ha-token').value.trim();
       const msg = document.getElementById('connect-msg');
       msg.textContent = 'Connecting...';
-      const res = await fetchJson('/api/connect', {
+      const res = await fetchJson('/ha-api/connect', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ url, token }),
@@ -318,7 +327,7 @@
     }
 
     async function loadRoomsAndDevices() {
-      const [rData, dData] = await Promise.all([fetchJson('/api/rooms'), fetchJson('/api/devices')]);
+      const [rData, dData] = await Promise.all([fetchJson('/ha-api/rooms'), fetchJson('/ha-api/devices')]);
       allRooms = rData.rooms || [];
       allDevices = dData.devices || [];
       renderRooms();
@@ -346,12 +355,15 @@
     function renderDevices() {
       const q = document.getElementById('search').value.toLowerCase();
       const dom = document.getElementById('domain-filter').value;
+      const expFilter = document.getElementById('exposure-filter').value;
       const grid = document.getElementById('device-grid');
       grid.innerHTML = '';
 
       const filtered = allDevices.filter((d) => {
         if (selectedRoom && d.roomName !== selectedRoom) return false;
         if (dom && d.domain !== dom) return false;
+        if (expFilter === 'exposed' && !d.exposed) return false;
+        if (expFilter === 'hidden' && d.exposed) return false;
         if (q && !d.name.toLowerCase().includes(q) && !d.entityId.toLowerCase().includes(q)) return false;
         return true;
       });
@@ -376,6 +388,7 @@
           <div class="badges">
             <span class="badge">${escapeHtml(d.roomName)}</span>
             <span class="badge">${escapeHtml(d.hapService)}</span>
+            ${d.filterReason ? `<span class="badge">${escapeHtml(d.filterReason)}</span>` : ''}
           </div>
           <div class="dev-actions">
             ${canToggle ? `<button class="btn sm" onclick="toggleDev('${d.entityId}')">Toggle</button>` : '<span></span>'}
@@ -389,7 +402,7 @@
     }
 
     async function toggleDev(entityId) {
-      await fetchJson('/api/control', {
+      await fetchJson('/ha-api/control', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ entityId, service: 'toggle' }),
@@ -397,8 +410,17 @@
       setTimeout(loadAll, 300);
     }
 
+    async function toggleSmartFilter() {
+      await fetchJson('/ha-api/smart-filter', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ enabled: !smartFilterEnabled }),
+      });
+      loadAll();
+    }
+
     async function setExposure(entityId, exposed) {
-      await fetchJson('/api/exposure', {
+      await fetchJson('/ha-api/exposure', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ entityId, exposed }),
@@ -407,19 +429,19 @@
     }
 
     async function syncRooms() {
-      await fetchJson('/api/sync-rooms', { method: 'POST' });
+      await fetchJson('/ha-api/sync-rooms', { method: 'POST' });
       loadAll();
     }
 
     async function resetPairing() {
       if (!confirm('Reset HomeKit pairing and generate a new QR code & PIN?')) return;
-      await fetchJson('/api/reset-pairing', { method: 'POST' });
-      document.getElementById('qr-img').src = `/api/qr?t=${Date.now()}`;
+      await fetchJson('/ha-api/reset-pairing', { method: 'POST' });
+      document.getElementById('qr-img').src = `/ha-api/qr?t=${Date.now()}`;
       refreshStatus();
     }
 
     async function loadLogs() {
-      const { logs } = await fetchJson('/api/logs');
+      const { logs } = await fetchJson('/ha-api/logs');
       const box = document.getElementById('logs');
       box.innerHTML = (logs || [])
         .slice(0, 40)
@@ -428,7 +450,22 @@
     }
 
     function copyMcp() {
-      navigator.clipboard.writeText(document.getElementById('mcp-url').textContent);
+      const text = document.getElementById('mcp-url').textContent;
+      const btn = document.getElementById('copy-mcp-btn');
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(text);
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+      }
+      btn.textContent = 'Copied ✓';
+      setTimeout(() => { btn.textContent = 'Copy URL'; }, 1500);
     }
 
     function escapeHtml(s) {

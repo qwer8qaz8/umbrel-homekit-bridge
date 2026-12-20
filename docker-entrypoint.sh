@@ -22,13 +22,12 @@ if [ ! -f "$CONFIG_FILE" ]; then
       platforms: [
         {
           name: "Config",
-          port: 8581,
+          port: 8580,
           platform: "config"
         },
         {
           name: "Home Assistant Auto-Bridge",
-          platform: "HomeAssistantAutoBridge",
-          mcpPort: 8582
+          platform: "HomeAssistantAutoBridge"
         }
       ]
     };
@@ -40,14 +39,17 @@ else
     try {
       const cfg = JSON.parse(fs.readFileSync("/homebridge/config.json", "utf8"));
       cfg.platforms = Array.isArray(cfg.platforms) ? cfg.platforms : [];
+      const configPlatform = cfg.platforms.find(p => p && p.platform === "config");
+      if (configPlatform) {
+        configPlatform.port = 8580;
+      }
       if (!cfg.platforms.some(p => p && p.platform === "HomeAssistantAutoBridge")) {
         cfg.platforms.push({
           name: "Home Assistant Auto-Bridge",
-          platform: "HomeAssistantAutoBridge",
-          mcpPort: 8582
+          platform: "HomeAssistantAutoBridge"
         });
-        fs.writeFileSync("/homebridge/config.json", JSON.stringify(cfg, null, 2));
       }
+      fs.writeFileSync("/homebridge/config.json", JSON.stringify(cfg, null, 2));
     } catch (e) {}
   '
 fi

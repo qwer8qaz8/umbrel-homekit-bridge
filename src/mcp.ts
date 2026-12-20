@@ -216,12 +216,19 @@ async function executeTool(
     case 'toggle_entity_exposure': {
       const exposed = Boolean(args.exposed);
       const cur = config.get();
+      const includedEntities = new Set(cur.includedEntities);
       const excludedEntities = new Set(cur.excludedEntities);
       const excludedRooms = new Set(cur.excludedRooms);
 
       if (args.entity_id) {
-        if (exposed) excludedEntities.delete(String(args.entity_id));
-        else excludedEntities.add(String(args.entity_id));
+        const id = String(args.entity_id);
+        if (exposed) {
+          includedEntities.add(id);
+          excludedEntities.delete(id);
+        } else {
+          excludedEntities.add(id);
+          includedEntities.delete(id);
+        }
       }
       if (args.room_name) {
         if (exposed) excludedRooms.delete(String(args.room_name));
@@ -229,6 +236,7 @@ async function executeTool(
       }
 
       config.update({
+        includedEntities: Array.from(includedEntities),
         excludedEntities: Array.from(excludedEntities),
         excludedRooms: Array.from(excludedRooms),
       });

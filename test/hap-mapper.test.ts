@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {
   describeHapMapping,
+  evaluateSmartFilter,
   fahrenheitToCelsius,
   haBrightnessToPct,
   isSupportedEntity,
@@ -87,4 +88,42 @@ test('ConfigManager generates Homebridge config.json and supports resetPairing',
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
+});
+
+test('evaluateSmartFilter hides auxiliary/diagnostic/coil sensors by default and keeps room sensors', () => {
+  assert.equal(
+    evaluateSmartFilter({
+      entity_id: 'sensor.living_room_ac_indoor_coil_temperature',
+      state: '21.0',
+      attributes: { device_class: 'temperature', friendly_name: 'Indoor Coil Temperature' },
+    }).filtered,
+    true
+  );
+  assert.equal(
+    evaluateSmartFilter({
+      entity_id: 'sensor.living_room_ac_indoor_temperature',
+      state: '22.0',
+      attributes: { device_class: 'temperature', friendly_name: 'Indoor Temperature' },
+    }).filtered,
+    true
+  );
+  assert.equal(
+    evaluateSmartFilter(
+      {
+        entity_id: 'sensor.router_cpu_temp',
+        state: '45.0',
+        attributes: { device_class: 'temperature', friendly_name: 'Router CPU Temp' },
+      },
+      { entity_id: 'sensor.router_cpu_temp', device_id: null, area_id: null, name: null, disabled_by: null, entity_category: 'diagnostic' }
+    ).filtered,
+    true
+  );
+  assert.equal(
+    evaluateSmartFilter({
+      entity_id: 'sensor.bedroom_temperature',
+      state: '21.5',
+      attributes: { device_class: 'temperature', friendly_name: 'Bedroom Temperature' },
+    }).filtered,
+    false
+  );
 });

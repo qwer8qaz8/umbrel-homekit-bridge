@@ -62,6 +62,8 @@ export class ConfigManager {
       bridgePin: process.env.BRIDGE_PIN || generatePin(),
       bridgePort: Number(process.env.HAP_PORT || 51826),
       setupId: generateSetupId(),
+      smartFilter: true,
+      includedEntities: [],
       excludedEntities: [],
       excludedRooms: [],
       includeDomains: [...DEFAULT_DOMAINS],
@@ -75,6 +77,8 @@ export class ConfigManager {
           ...parsed,
           haUrl: process.env.HA_URL || parsed.haUrl || defaults.haUrl,
           haToken: process.env.HA_TOKEN || parsed.haToken || defaults.haToken,
+          smartFilter: typeof parsed.smartFilter === 'boolean' ? parsed.smartFilter : true,
+          includedEntities: Array.isArray(parsed.includedEntities) ? parsed.includedEntities : [],
           excludedEntities: Array.isArray(parsed.excludedEntities) ? parsed.excludedEntities : [],
           excludedRooms: Array.isArray(parsed.excludedRooms) ? parsed.excludedRooms : [],
           includeDomains: Array.isArray(parsed.includeDomains) && parsed.includeDomains.length > 0

@@ -5,6 +5,7 @@ import { ConfigManager } from './config';
 import { HomeAssistantClient } from './ha-client';
 import {
   describeHapMapping,
+  evaluateSmartFilter,
   fahrenheitToCelsius,
   haBrightnessToPct,
   isSupportedEntity,
@@ -160,6 +161,7 @@ export class HomeKitAutoBridge {
 
   public getDevices(): MappedDevice[] {
     const cfg = this.config.get();
+    const includedEntities = new Set(cfg.includedEntities);
     const excludedEntities = new Set(cfg.excludedEntities);
     const excludedRooms = new Set(cfg.excludedRooms);
     const out: MappedDevice[] = [];
@@ -170,11 +172,21 @@ export class HomeKitAutoBridge {
       if (!desc) continue;
 
       const room = this.ha.resolveRoom(state.entity_id);
+      const reg = this.ha.snapshot.entities.get(state.entity_id);
+      const smart = evaluateSmartFilter(state, reg);
       const name = String(state.attributes?.friendly_name || state.entity_id);
-      const exposed =
-        !excludedEntities.has(state.entity_id) &&
-        !(room.roomId && excludedRooms.has(room.roomId)) &&
-        !excludedRooms.has(room.roomName);
+
+      const roomExcluded = Boolean((room.roomId && excludedRooms.has(room.roomId)) || excludedRooms.has(room.roomName));
+      let exposed: boolean;
+      if (excludedEntities.has(state.entity_id) || roomExcluded) {
+        exposed = false;
+      } else if (includedEntities.has(state.entity_id)) {
+        exposed = true;
+      } else if (cfg.smartFilter && smart.filtered) {
+        exposed = false;
+      } else {
+        exposed = true;
+      }
 
       out.push({
         entityId: state.entity_id,
@@ -187,6 +199,8 @@ export class HomeKitAutoBridge {
         manufacturer: room.manufacturer,
         model: room.model,
         exposed,
+        filteredByDefault: smart.filtered,
+        filterReason: smart.reason,
         state: state.state,
         attributes: state.attributes || {},
       });

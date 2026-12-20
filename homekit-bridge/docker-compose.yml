@@ -9,7 +9,7 @@ services:
       - ${APP_DATA_DIR}/data/homebridge:/homebridge
     environment:
       - HOMEBRIDGE_CONFIG_UI=1
-      - HOMEBRIDGE_CONFIG_UI_PORT=8581
-      - MCP_PORT=8582
+      - HOMEBRIDGE_CONFIG_UI_PORT=8580
+      - UI_PORT=8581
       - HAP_PORT=51827
       - CONFIG_DIR=/homebridge

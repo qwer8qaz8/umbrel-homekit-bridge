@@ -1,4 +1,4 @@
-import { HaEntityState, SupportedDomain } from './types';
+import { HaEntityRegistryEntry, HaEntityState, SupportedDomain } from './types';
 
 export interface HapDescriptor {
   domain: SupportedDomain;
@@ -192,4 +192,53 @@ export function fahrenheitToCelsius(f: number): number {
 
 export function celsiusToFahrenheit(c: number): number {
   return (c * 9) / 5 + 32;
+}
+
+const NOISE_PATTERNS: Array<{ re: RegExp; reason: string }> = [
+  {
+    re: /\b(coil|compressor|defrost|evaporator|condenser|suction|discharge|heat exchanger|supply air|return air|indoor temp|indoor temperature|outdoor coil|indoor coil)\b/i,
+    reason: 'HVAC internal/auxiliary sensor',
+  },
+  {
+    re: /\b(cpu|gpu|soc|nvme|ssd|hdd|disk|memory|ram|uptime|last boot|rssi|lqi|linkquality|signal strength|wifi|ip address|mac address|ssid|bssid|firmware)\b/i,
+    reason: 'System/network diagnostic',
+  },
+  {
+    re: /\b(iphone|ipad|macbook|apple watch|watch|pixel|galaxy|browser mod)\b/i,
+    reason: 'Mobile/companion device entity',
+  },
+  {
+    re: /\b(indicator|status light|child lock|beeper|beep sound|do not disturb|led indicator)\b/i,
+    reason: 'Device auxiliary setting',
+  },
+];
+
+export function evaluateSmartFilter(
+  state: HaEntityState,
+  registry?: HaEntityRegistryEntry
+): { filtered: boolean; reason: string | null } {
+  if (registry?.disabled_by) {
+    return { filtered: true, reason: 'Disabled in Home Assistant' };
+  }
+  if (registry?.hidden_by) {
+    return { filtered: true, reason: 'Hidden in Home Assistant' };
+  }
+  if (registry?.entity_category === 'diagnostic' || registry?.entity_category === 'config') {
+    return { filtered: true, reason: `HA ${registry.entity_category} entity` };
+  }
+
+  const domain = getEntityDomain(state.entity_id);
+  const dc = state.attributes?.device_class;
+  if (domain === 'sensor' && dc === 'battery') {
+    return { filtered: true, reason: 'Battery sensor (hidden by default)' };
+  }
+
+  const haystack = `${state.entity_id} ${state.attributes?.friendly_name || ''}`.replace(/_/g, ' ');
+  for (const { re, reason } of NOISE_PATTERNS) {
+    if (re.test(haystack)) {
+      return { filtered: true, reason };
+    }
+  }
+
+  return { filtered: false, reason: null };
 }

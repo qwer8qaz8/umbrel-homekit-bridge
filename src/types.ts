@@ -40,6 +40,8 @@ export interface HaEntityRegistryEntry {
   area_id: string | null;
   name: string | null;
   disabled_by: string | null;
+  hidden_by?: string | null;
+  entity_category?: 'config' | 'diagnostic' | null;
 }
 
 export interface MappedDevice {
@@ -53,6 +55,8 @@ export interface MappedDevice {
   manufacturer: string;
   model: string;
   exposed: boolean;
+  filteredByDefault: boolean;
+  filterReason: string | null;
   state: string;
   attributes: Record<string, any>;
 }
@@ -65,6 +69,8 @@ export interface BridgeSettings {
   bridgePin: string;
   bridgePort: number;
   setupId: string;
+  smartFilter: boolean;
+  includedEntities: string[];
   excludedEntities: string[];
   excludedRooms: string[];
   includeDomains: SupportedDomain[];

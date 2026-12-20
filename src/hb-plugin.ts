@@ -8,15 +8,16 @@ import type {
 import { ConfigManager } from './config';
 import { HomeAssistantClient } from './ha-client';
 import { HomeKitAutoBridge } from './bridge';
+import { attachUpgradeProxy } from './proxy';
 import { createWebServer } from './server';
 
 export const PLATFORM_NAME = 'HomeAssistantAutoBridge';
 export const PLUGIN_NAME = 'homebridge-ha-zero';
 
 /**
- * Genuine Homebridge DynamicPlatformPlugin that runs inside the official
- * homebridge/docker-homebridge container, auto-discovering Home Assistant,
- * syncing rooms & HAP accessories, and exposing /mcp + HA setup UI on :8582.
+ * Genuine Homebridge DynamicPlatformPlugin running inside homebridge/docker-homebridge.
+ * Proxies port 8581 -> internal Homebridge UI (:8580) with an injected "Home Assistant"
+ * tab, /ha-ui + /ha-api/* endpoints, and /mcp on :8581/mcp.
  */
 export class HomeAssistantAutoBridgePlatform implements DynamicPlatformPlugin {
   private readonly accessories = new Map<string, PlatformAccessory>();
@@ -29,7 +30,6 @@ export class HomeAssistantAutoBridgePlatform implements DynamicPlatformPlugin {
     const storagePath = this.api.user.storagePath();
     const cfgManager = new ConfigManager(storagePath);
 
-    // Sync any URL/token configured in Homebridge UI into settings.json
     const patch: Record<string, any> = {};
     if (typeof config.haUrl === 'string' && config.haUrl.trim()) {
       patch.haUrl = config.haUrl.trim();
@@ -43,7 +43,8 @@ export class HomeAssistantAutoBridgePlatform implements DynamicPlatformPlugin {
 
     const ha = new HomeAssistantClient();
     const bridge = new HomeKitAutoBridge(cfgManager, ha);
-    const mcpPort = Number(config.mcpPort || process.env.MCP_PORT || 8582);
+    const uiPort = Number(process.env.UI_PORT || 8581);
+    const hbUiInternalPort = Number(process.env.HOMEBRIDGE_CONFIG_UI_PORT || 8580);
 
     this.api.on('didFinishLaunching', async () => {
       if (!cfgManager.get().haUrl) {
@@ -57,10 +58,13 @@ export class HomeAssistantAutoBridgePlatform implements DynamicPlatformPlugin {
 
       await bridge.start();
 
-      const app = createWebServer(cfgManager, ha, bridge);
-      app.listen(mcpPort, '0.0.0.0', () => {
-        this.log.info(`HA Auto-Bridge Dashboard & /mcp listening on :${mcpPort}`);
+      const app = createWebServer(cfgManager, ha, bridge, {
+        proxyTargetPort: hbUiInternalPort,
       });
+      const server = app.listen(uiPort, '0.0.0.0', () => {
+        this.log.info(`Homebridge UI + Home Assistant tab & /mcp listening on :${uiPort}`);
+      });
+      attachUpgradeProxy(server, '127.0.0.1', hbUiInternalPort);
     });
 
     this.api.on('shutdown', () => {

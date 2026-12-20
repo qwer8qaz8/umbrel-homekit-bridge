@@ -14,11 +14,11 @@ COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 RUN chmod +x /usr/local/bin/docker-entrypoint.sh
 
 ENV HOMEBRIDGE_CONFIG_UI=1
-ENV HOMEBRIDGE_CONFIG_UI_PORT=8581
-ENV MCP_PORT=8582
+ENV HOMEBRIDGE_CONFIG_UI_PORT=8580
+ENV UI_PORT=8581
 ENV HAP_PORT=51827
 ENV CONFIG_DIR=/homebridge
 
-EXPOSE 8581 8582 51826 51827
+EXPOSE 8581 51826 51827
 
 ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]

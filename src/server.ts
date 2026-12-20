@@ -6,14 +6,20 @@ import { HomeKitAutoBridge } from './bridge';
 import { ConfigManager } from './config';
 import { HomeAssistantClient } from './ha-client';
 import { createMcpHandler } from './mcp';
+import { createHomebridgeProxyMiddleware } from './proxy';
+
+export interface WebServerOptions {
+  proxyTargetPort?: number;
+}
 
 export function createWebServer(
   config: ConfigManager,
   ha: HomeAssistantClient,
-  bridge: HomeKitAutoBridge
+  bridge: HomeKitAutoBridge,
+  options: WebServerOptions = {}
 ) {
   const app = express();
-  app.use(express.json({ limit: '1mb' }));
+  const jsonParser = express.json({ limit: '1mb' });
 
   const candidateDirs = [
     path.resolve(process.cwd(), 'public'),
@@ -21,26 +27,36 @@ export function createWebServer(
     path.resolve(__dirname, '..', 'public'),
   ];
   const publicDir = candidateDirs.find((d) => fs.existsSync(path.join(d, 'index.html'))) || candidateDirs[0];
-  app.use(express.static(publicDir));
-  app.get('/', (_req, res) => {
+
+  app.get('/ha-ui', (_req, res) => {
     res.sendFile(path.join(publicDir, 'index.html'));
   });
 
-  app.get('/api/health', (_req, res) => {
+  app.get('/ha-api/health', (_req, res) => {
     res.json({ ok: true });
   });
 
-  app.get('/api/status', (_req, res) => {
-    res.json(bridge.getStatus());
+  app.get('/ha-api/status', (_req, res) => {
+    res.json({
+      ...bridge.getStatus(),
+      smartFilter: config.get().smartFilter,
+    });
   });
 
-  app.get('/api/discover', async (_req, res) => {
+  app.post('/ha-api/smart-filter', jsonParser, (req, res) => {
+    const enabled = Boolean(req.body?.enabled);
+    config.update({ smartFilter: enabled });
+    bridge.reconcileAccessories();
+    res.json({ ok: true, smartFilter: enabled, status: bridge.getStatus() });
+  });
+
+  app.get('/ha-api/discover', async (_req, res) => {
     const cfg = config.get();
     const candidates = await HomeAssistantClient.discover(cfg.haUrl || undefined);
     res.json({ candidates });
   });
 
-  app.post('/api/connect', async (req, res) => {
+  app.post('/ha-api/connect', jsonParser, async (req, res) => {
     const url = String(req.body?.url || '').trim().replace(/\/+$/, '');
     const token = String(req.body?.token || '').trim();
     if (!url || !token) {
@@ -59,15 +75,15 @@ export function createWebServer(
     res.json({ ok: true, version: check.version });
   });
 
-  app.get('/api/devices', (_req, res) => {
+  app.get('/ha-api/devices', (_req, res) => {
     res.json({ devices: bridge.getDevices() });
   });
 
-  app.get('/api/rooms', (_req, res) => {
+  app.get('/ha-api/rooms', (_req, res) => {
     res.json({ rooms: bridge.getRooms() });
   });
 
-  app.post('/api/sync-rooms', async (_req, res) => {
+  app.post('/ha-api/sync-rooms', async (_req, res) => {
     try {
       await ha.syncAll();
       res.json({ ok: true, rooms: bridge.getRooms(), status: bridge.getStatus() });
@@ -76,15 +92,22 @@ export function createWebServer(
     }
   });
 
-  app.post('/api/exposure', (req, res) => {
+  app.post('/ha-api/exposure', jsonParser, (req, res) => {
     const { entityId, roomName, exposed } = req.body || {};
     const cur = config.get();
+    const includedEntities = new Set(cur.includedEntities);
     const excludedEntities = new Set(cur.excludedEntities);
     const excludedRooms = new Set(cur.excludedRooms);
 
     if (entityId) {
-      if (exposed) excludedEntities.delete(String(entityId));
-      else excludedEntities.add(String(entityId));
+      const id = String(entityId);
+      if (exposed) {
+        includedEntities.add(id);
+        excludedEntities.delete(id);
+      } else {
+        excludedEntities.add(id);
+        includedEntities.delete(id);
+      }
     }
     if (roomName) {
       if (exposed) excludedRooms.delete(String(roomName));
@@ -92,6 +115,7 @@ export function createWebServer(
     }
 
     config.update({
+      includedEntities: Array.from(includedEntities),
       excludedEntities: Array.from(excludedEntities),
       excludedRooms: Array.from(excludedRooms),
     });
@@ -99,7 +123,7 @@ export function createWebServer(
     res.json({ ok: true, status: bridge.getStatus() });
   });
 
-  app.post('/api/control', async (req, res) => {
+  app.post('/ha-api/control', jsonParser, async (req, res) => {
     const entityId = String(req.body?.entityId || '');
     const service = String(req.body?.service || '');
     const data = (req.body?.data || {}) as Record<string, any>;
@@ -116,7 +140,7 @@ export function createWebServer(
     }
   });
 
-  app.get('/api/qr', async (_req, res) => {
+  app.get('/ha-api/qr', async (_req, res) => {
     const status = bridge.getStatus();
     if (!status.setupUri) {
       res.status(404).send('Setup URI unavailable');
@@ -131,17 +155,26 @@ export function createWebServer(
     res.type('image/svg+xml').send(svg);
   });
 
-  app.post('/api/reset-pairing', async (_req, res) => {
+  app.post('/ha-api/reset-pairing', async (_req, res) => {
     await bridge.resetPairing();
     res.json({ ok: true, status: bridge.getStatus() });
   });
 
-  app.get('/api/logs', (_req, res) => {
+  app.get('/ha-api/logs', (_req, res) => {
     res.json({ logs: bridge.getLogs() });
   });
 
   const mcpHandler = createMcpHandler(config, ha, bridge);
-  app.all('/mcp', mcpHandler);
+  app.all('/mcp', jsonParser, mcpHandler);
+
+  if (options.proxyTargetPort) {
+    app.use(createHomebridgeProxyMiddleware('127.0.0.1', options.proxyTargetPort));
+  } else {
+    app.use(express.static(publicDir));
+    app.get('/', (_req, res) => {
+      res.sendFile(path.join(publicDir, 'index.html'));
+    });
+  }
 
   return app;
 }
