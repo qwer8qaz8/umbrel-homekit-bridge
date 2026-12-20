@@ -2,7 +2,26 @@
 set -e
 
 CONFIG_FILE="/homebridge/config.json"
-mkdir -p /homebridge
+PKG_FILE="/homebridge/package.json"
+mkdir -p /homebridge /homebridge/node_modules
+
+# Ensure homebridge-ha-zero is registered in /homebridge/package.json & node_modules
+# because homebridge/homebridge runs with -P /var/lib/homebridge/node_modules --strict-plugin-resolution
+node -e '
+  const fs = require("fs");
+  const pkgPath = "/homebridge/package.json";
+  let pkg = {};
+  try {
+    pkg = JSON.parse(fs.readFileSync(pkgPath, "utf8"));
+  } catch (e) {}
+  pkg.dependencies = pkg.dependencies || {};
+  if (!pkg.dependencies.homebridge) {
+    pkg.dependencies.homebridge = "2.5.1";
+  }
+  pkg.dependencies["homebridge-ha-zero"] = "file:/opt/homebridge-ha-zero";
+  fs.writeFileSync(pkgPath, JSON.stringify(pkg, null, 2));
+'
+ln -sfn /opt/homebridge-ha-zero /homebridge/node_modules/homebridge-ha-zero
 
 if [ ! -f "$CONFIG_FILE" ]; then
   node -e '
